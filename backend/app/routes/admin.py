@@ -1136,22 +1136,23 @@ def ping_database():
 @require_admin
 def export_scheme_catalog_report():
     """
-    Export comprehensive Scheme Catalog Report (CSV) containing ALL scheme columns:
-    id, name, slug, govt_level, state, ministry, category, application_mode, status,
-    description, eligibility, benefits, documents, application_process, exclusions,
-    tags, official_url, myscheme_url, applications_count, created_at, last_verified_at.
+    Export comprehensive Scheme Catalog Report (.xlsx or .csv) containing ALL scheme columns:
+    id, name, govt_level, state, ministry, category, application_mode, status,
+    description, eligibility, benefits, documents, application_process, official_url.
+    Default format is formatted Excel (.xlsx) with auto-sized columns, green header, and readable text.
     """
     try:
-        csv_data = AdminService.generate_schemes_catalog_csv()
-        date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
-        filename = f"SchemeSathi_Scheme_Catalog_Full_Report_{date_str}.csv"
+        file_format = request.args.get('format', 'xlsx').lower()
+        if file_format not in ['xlsx', 'csv']:
+            file_format = 'xlsx'
         
+        file_bytes, mimetype, filename = AdminService.generate_schemes_catalog_file(file_format=file_format)
         return Response(
-            csv_data,
-            mimetype="text/csv; charset=utf-8",
+            file_bytes,
+            mimetype=mimetype,
             headers={
                 "Content-Disposition": f"attachment; filename={filename}",
-                "Content-Type": "text/csv; charset=utf-8",
+                "Content-Type": mimetype,
                 "Cache-Control": "no-cache, no-store, must-revalidate"
             }
         )
@@ -1192,21 +1193,23 @@ def export_citizen_filing_report():
 @require_admin
 def export_system_audit_report():
     """
-    Export comprehensive System Audit Report (CSV) containing ALL audit trail details:
+    Export comprehensive System Audit Report (.xlsx or .csv) containing ALL audit trail details:
     log_id, timestamp, admin_id, admin_email, admin_name, admin_role, action,
-    entity_type, entity_id, entity_name, ip_address, WHAT ACTUALLY CHANGED, raw_details.
+    entity_type, entity_id, entity_name, WHAT ACTUALLY CHANGED.
+    Default format is formatted Excel (.xlsx) with auto-sized columns, green header, and readable text.
     """
     try:
-        csv_data = AdminService.generate_system_audit_csv()
-        date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
-        filename = f"SchemeSathi_System_Audit_Log_Full_Report_{date_str}.csv"
+        file_format = request.args.get('format', 'xlsx').lower()
+        if file_format not in ['xlsx', 'csv']:
+            file_format = 'xlsx'
         
+        file_bytes, mimetype, filename = AdminService.generate_system_audit_file(file_format=file_format)
         return Response(
-            csv_data,
-            mimetype="text/csv; charset=utf-8",
+            file_bytes,
+            mimetype=mimetype,
             headers={
                 "Content-Disposition": f"attachment; filename={filename}",
-                "Content-Type": "text/csv; charset=utf-8",
+                "Content-Type": mimetype,
                 "Cache-Control": "no-cache, no-store, must-revalidate"
             }
         )

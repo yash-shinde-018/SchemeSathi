@@ -1292,7 +1292,7 @@ class AdminService:
         header_fill = PatternFill(start_color="166534", end_color="166534", fill_type="solid")
         header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
         center_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        left_align = Alignment(horizontal="left", vertical="center")
+        left_align = Alignment(horizontal="left", vertical="top", wrap_text=True)
         thin_border = Border(
             left=Side(style='thin', color='E5E7EB'),
             right=Side(style='thin', color='E5E7EB'),
@@ -1333,16 +1333,8 @@ class AdminService:
         return excel_buf.getvalue(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', f"{filename_prefix}_{date_str}.xlsx"
 
     @staticmethod
-    def generate_schemes_catalog_csv() -> str:
-        """
-        Generate complete Scheme Catalog report with ALL scheme columns and metadata.
-        Cleanly formatted: single-line per row, Excel-friendly, no bloated cell breaks.
-        """
-        output = io.StringIO()
-        # UTF-8 BOM so Excel renders INR symbols and special characters cleanly
-        output.write('\ufeff')
-        writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
-
+    def _build_schemes_catalog_rows():
+        """Build headers and rows for complete Scheme Catalog report."""
         headers = [
             'Scheme ID',
             'Scheme Official Name',
@@ -1359,11 +1351,11 @@ class AdminService:
             'Application Process',
             'Official Portal URL'
         ]
-        writer.writerow(headers)
 
         cat_map = {c.id: c.name for c in SchemeCategory.query.all()}
         schemes = Scheme.query.filter(Scheme.deleted_at.is_(None)).order_by(Scheme.id.asc()).all()
 
+        rows = []
         for s in schemes:
             cat_name = cat_map.get(s.category_id, 'General')
 
@@ -1389,7 +1381,7 @@ class AdminService:
             else:
                 docs_raw = str(s.documents or '')
 
-            row = [
+            rows.append([
                 s.id,
                 AdminService._clean_report_text(s.name),
                 AdminService._clean_report_text(s.govt_level),
@@ -1404,10 +1396,42 @@ class AdminService:
                 AdminService._clean_report_text(docs_raw, max_len=300),
                 AdminService._clean_report_text(s.application_process, max_len=300),
                 AdminService._clean_report_text(s.official_url)
-            ]
-            writer.writerow(row)
+            ])
 
+        return headers, rows
+
+    @staticmethod
+    def generate_schemes_catalog_csv() -> str:
+        """
+        Generate complete Scheme Catalog report with ALL scheme columns and metadata (CSV format).
+        """
+        headers, rows = AdminService._build_schemes_catalog_rows()
+        output = io.StringIO()
+        output.write('\ufeff')
+        writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+        writer.writerow(headers)
+        for row in rows:
+            writer.writerow(row)
         return output.getvalue()
+
+    @staticmethod
+    def generate_schemes_catalog_file(file_format: str = 'xlsx') -> Tuple[bytes, str, str]:
+        """
+        Generate complete Scheme Catalog report in formatted Excel (.xlsx) or CSV format.
+        Excel format includes auto-fitted columns, bold green header, frozen panes, and readable text.
+        """
+        headers, rows = AdminService._build_schemes_catalog_rows()
+        if file_format.lower() == 'csv':
+            output = io.StringIO()
+            output.write('\ufeff')
+            writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(headers)
+            for row in rows:
+                writer.writerow(row)
+            date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            return output.getvalue().encode('utf-8-sig'), 'text/csv; charset=utf-8', f"SchemeSathi_Scheme_Catalog_Full_Report_{date_str}.csv"
+
+        return AdminService._export_to_excel_workbook("Scheme_Catalog", headers, rows, "SchemeSathi_Scheme_Catalog_Full_Report")
 
     @staticmethod
     def _build_citizen_report_rows():
@@ -1507,16 +1531,8 @@ class AdminService:
         return AdminService._export_to_excel_workbook("Citizen_Directory", headers, rows, "SchemeSathi_Citizen_Details_Report")
 
     @staticmethod
-    def generate_system_audit_csv() -> str:
-        """
-        Generate complete System Audit report detailing WHAT ACTUALLY CHANGED.
-        IP address and raw JSON columns removed as requested.
-        Cleanly formatted: single-line per row, clean dates, clear human-readable modifications.
-        """
-        output = io.StringIO()
-        output.write('\ufeff')
-        writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
-
+    def _build_system_audit_rows():
+        """Build headers and rows for complete System Audit report detailing WHAT ACTUALLY CHANGED."""
         headers = [
             'Log ID',
             'Date & Time',
@@ -1528,12 +1544,12 @@ class AdminService:
             'Target Entity Name',
             'What Actually Changed'
         ]
-        writer.writerow(headers)
 
         admin_map = {u.id: u for u in User.query.all()}
         scheme_names = {s.id: s.name for s in Scheme.query.all()}
 
         logs = AdminLog.query.order_by(AdminLog.id.desc()).all()
+        rows = []
 
         for l in logs:
             admin_u = admin_map.get(l.admin_id)
@@ -1575,7 +1591,7 @@ class AdminService:
             else:
                 changed_desc = l.get_diff_readable() or f"{l.action} performed on {etype} #{l.entity_id}"
 
-            row = [
+            rows.append([
                 l.id,
                 AdminService._format_report_date(l.timestamp),
                 AdminService._clean_report_text(admin_name),
@@ -1585,10 +1601,42 @@ class AdminService:
                 l.entity_id,
                 AdminService._clean_report_text(target_name),
                 AdminService._clean_report_text(changed_desc)
-            ]
-            writer.writerow(row)
+            ])
 
+        return headers, rows
+
+    @staticmethod
+    def generate_system_audit_csv() -> str:
+        """
+        Generate complete System Audit report detailing WHAT ACTUALLY CHANGED (CSV format).
+        """
+        headers, rows = AdminService._build_system_audit_rows()
+        output = io.StringIO()
+        output.write('\ufeff')
+        writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+        writer.writerow(headers)
+        for row in rows:
+            writer.writerow(row)
         return output.getvalue()
+
+    @staticmethod
+    def generate_system_audit_file(file_format: str = 'xlsx') -> Tuple[bytes, str, str]:
+        """
+        Generate complete System Audit report in formatted Excel (.xlsx) or CSV format.
+        Excel format includes auto-fitted columns, bold green header, frozen panes, and readable text.
+        """
+        headers, rows = AdminService._build_system_audit_rows()
+        if file_format.lower() == 'csv':
+            output = io.StringIO()
+            output.write('\ufeff')
+            writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(headers)
+            for row in rows:
+                writer.writerow(row)
+            date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            return output.getvalue().encode('utf-8-sig'), 'text/csv; charset=utf-8', f"SchemeSathi_System_Audit_Log_Full_Report_{date_str}.csv"
+
+        return AdminService._export_to_excel_workbook("System_Audit_Log", headers, rows, "SchemeSathi_System_Audit_Log_Full_Report")
 
     # ========== ADDITIONAL ADMIN ANALYTICS REPORTS ==========
 

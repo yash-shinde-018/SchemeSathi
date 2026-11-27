@@ -536,15 +536,15 @@ export default function AdminDashboardPage() {
     window.URL.revokeObjectURL(blobUrl);
   };
 
-  // Export Scheme Catalog Report (CSV) with ALL scheme columns & specifications
+  // Export Scheme Catalog Report (Excel .xlsx with auto-sized columns & green headers)
   const handleExportSchemeReport = async () => {
     try {
-      showToast('Generating full Scheme Catalog report (all specifications, criteria & benefits)...');
+      showToast('Generating full Scheme Catalog report (Excel .xlsx with auto-sized columns)...');
       await triggerReportDownload(
-        '/admin/reports/schemes',
-        `SchemeSathi_Scheme_Catalog_Full_Report_${new Date().toISOString().slice(0, 10)}.csv`
+        '/admin/reports/schemes?format=xlsx',
+        `SchemeSathi_Scheme_Catalog_Full_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
       );
-      showToast('Scheme Catalog Report downloaded successfully! (All 101 schemes with full specifications)');
+      showToast('Scheme Catalog Report downloaded successfully! (Excel .xlsx with auto-expanded columns)');
     } catch (err) {
       console.error('Export error:', err);
       showToast('Failed to download scheme report: ' + (err.message || 'Network error'));
@@ -566,15 +566,15 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Export Audit Logs Report (CSV) detailing WHAT ACTUALLY CHANGED
+  // Export Audit Logs Report (Excel .xlsx with auto-sized columns & green headers)
   const handleExportAuditReport = async () => {
     try {
-      showToast('Generating System Audit report (detailed change breakdown & audit trail)...');
+      showToast('Generating System Audit report (Excel .xlsx with auto-sized columns)...');
       await triggerReportDownload(
-        '/admin/reports/audit',
-        `SchemeSathi_System_Audit_Log_Full_Report_${new Date().toISOString().slice(0, 10)}.csv`
+        '/admin/reports/audit?format=xlsx',
+        `SchemeSathi_System_Audit_Log_Full_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
       );
-      showToast('System Audit Report downloaded successfully! (Complete audit trail detailing what actually changed)');
+      showToast('System Audit Report downloaded successfully! (Excel .xlsx with auto-expanded columns)');
     } catch (err) {
       console.error('Export error:', err);
       showToast('Failed to download audit log report: ' + (err.message || 'Network error'));
@@ -2407,14 +2407,14 @@ export default function AdminDashboardPage() {
                       type="button" 
                       className="report-download-btn" 
                       onClick={handleExportSchemeReport}
-                      title="Download complete scheme metadata and audit report (CSV)"
+                      title="Download complete scheme metadata and catalog report (Excel .xlsx)"
                     >
                       <div className="report-btn-icon-wrap teal">
-                        <i className="fa fa-file-csv"></i>
+                        <i className="fa fa-file-excel"></i>
                       </div>
                       <div className="report-btn-info">
                         <strong>Scheme Catalog Report</strong>
-                        <span>Export all 101 schemes with full specifications, criteria & benefits (CSV)</span>
+                        <span>Export all 101 schemes with full specifications, criteria & benefits (.xlsx)</span>
                       </div>
                     </button>
                     <button 
@@ -2435,14 +2435,14 @@ export default function AdminDashboardPage() {
                       type="button" 
                       className="report-download-btn" 
                       onClick={handleExportAuditReport}
-                      title="Download complete administrative audit log detailing what actually changed (CSV)"
+                      title="Download complete administrative audit log detailing what actually changed (Excel .xlsx)"
                     >
                       <div className="report-btn-icon-wrap blue">
                         <i className="fa fa-file-shield"></i>
                       </div>
                       <div className="report-btn-info">
                         <strong>System Audit Report</strong>
-                        <span>Export full audit trail detailing what actually changed (CSV)</span>
+                        <span>Export full audit trail detailing what actually changed (.xlsx)</span>
                       </div>
                     </button>
                     <button 
