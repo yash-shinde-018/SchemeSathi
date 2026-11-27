@@ -1214,3 +1214,85 @@ def export_system_audit_report():
         current_app.logger.error(f'Export audit error: {str(e)}')
         return jsonify({'success': False, 'message': str(e)}), 500
 
+
+@admin_bp.route('/reports/applications', methods=['GET'])
+@require_admin
+def export_applications_analytics_report():
+    """
+    Export Application Filings Analytics Report (.xlsx or .csv) containing citizen scheme applications,
+    filing statuses, portal application reference numbers, and timeline details.
+    """
+    try:
+        file_format = request.args.get('format', 'xlsx').lower()
+        if file_format not in ['xlsx', 'csv']:
+            file_format = 'xlsx'
+        
+        file_bytes, mimetype, filename = AdminService.generate_applications_report_file(file_format=file_format)
+        return Response(
+            file_bytes,
+            mimetype=mimetype,
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}",
+                "Content-Type": mimetype,
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except Exception as e:
+        current_app.logger.error(f'Export applications error: {str(e)}')
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@admin_bp.route('/reports/queries', methods=['GET'])
+@require_admin
+def export_citizen_queries_report():
+    """
+    Export Citizen Support & Grievance Report (.xlsx or .csv) containing citizen doubts,
+    ticket IDs, support categories, admin replies, and resolution turnaround times.
+    """
+    try:
+        file_format = request.args.get('format', 'xlsx').lower()
+        if file_format not in ['xlsx', 'csv']:
+            file_format = 'xlsx'
+        
+        file_bytes, mimetype, filename = AdminService.generate_queries_report_file(file_format=file_format)
+        return Response(
+            file_bytes,
+            mimetype=mimetype,
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}",
+                "Content-Type": mimetype,
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except Exception as e:
+        current_app.logger.error(f'Export queries error: {str(e)}')
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@admin_bp.route('/reports/engagement', methods=['GET'])
+@require_admin
+def export_scheme_engagement_report():
+    """
+    Export Scheme Performance & Engagement Analytics Report (.xlsx or .csv) containing bookmark counts,
+    application demand pipeline, sector distribution, and verification timestamps.
+    """
+    try:
+        file_format = request.args.get('format', 'xlsx').lower()
+        if file_format not in ['xlsx', 'csv']:
+            file_format = 'xlsx'
+        
+        file_bytes, mimetype, filename = AdminService.generate_engagement_report_file(file_format=file_format)
+        return Response(
+            file_bytes,
+            mimetype=mimetype,
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}",
+                "Content-Type": mimetype,
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    except Exception as e:
+        current_app.logger.error(f'Export engagement error: {str(e)}')
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+

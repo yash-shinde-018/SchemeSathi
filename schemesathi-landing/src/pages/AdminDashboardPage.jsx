@@ -581,6 +581,51 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Export Citizen Application Filings Analytics Report (Excel)
+  const handleExportApplicationsReport = async () => {
+    try {
+      showToast('Generating Citizen Applications Analytics Report (Excel .xlsx)...');
+      await triggerReportDownload(
+        '/admin/reports/applications?format=xlsx',
+        `SchemeSathi_Applications_Analytics_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
+      );
+      showToast('Application Filings Report downloaded successfully! (Excel .xlsx)');
+    } catch (err) {
+      console.error('Export error:', err);
+      showToast('Failed to download applications report: ' + (err.message || 'Network error'));
+    }
+  };
+
+  // Export Citizen Grievance & Helpdesk Report (Excel)
+  const handleExportQueriesReport = async () => {
+    try {
+      showToast('Generating Citizen Grievance & Support Report (Excel .xlsx)...');
+      await triggerReportDownload(
+        '/admin/reports/queries?format=xlsx',
+        `SchemeSathi_Citizen_Grievances_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
+      );
+      showToast('Citizen Grievance Report downloaded successfully! (Excel .xlsx)');
+    } catch (err) {
+      console.error('Export error:', err);
+      showToast('Failed to download grievances report: ' + (err.message || 'Network error'));
+    }
+  };
+
+  // Export Scheme Performance & Engagement Analytics Report (Excel)
+  const handleExportEngagementReport = async () => {
+    try {
+      showToast('Generating Scheme Performance & Engagement Report (Excel .xlsx)...');
+      await triggerReportDownload(
+        '/admin/reports/engagement?format=xlsx',
+        `SchemeSathi_Scheme_Engagement_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
+      );
+      showToast('Scheme Engagement Report downloaded successfully! (Excel .xlsx)');
+    } catch (err) {
+      console.error('Export error:', err);
+      showToast('Failed to download engagement report: ' + (err.message || 'Network error'));
+    }
+  };
+
   // Switch tab via router navigation
   const handleTabChange = (tabKey) => {
     if (tabKey === 'overview') {
@@ -2398,6 +2443,48 @@ export default function AdminDashboardPage() {
                       <div className="report-btn-info">
                         <strong>System Audit Report</strong>
                         <span>Export full audit trail detailing what actually changed (CSV)</span>
+                      </div>
+                    </button>
+                    <button 
+                      type="button" 
+                      className="report-download-btn" 
+                      onClick={handleExportApplicationsReport}
+                      title="Download citizen application filings, statuses & portal reference tracking (Excel)"
+                    >
+                      <div className="report-btn-icon-wrap amber">
+                        <i className="fa fa-file-signature"></i>
+                      </div>
+                      <div className="report-btn-info">
+                        <strong>Application Filings Report</strong>
+                        <span>Export application status pipeline, applicant details & tracking (.xlsx)</span>
+                      </div>
+                    </button>
+                    <button 
+                      type="button" 
+                      className="report-download-btn" 
+                      onClick={handleExportQueriesReport}
+                      title="Download citizen support tickets, grievances, and official admin responses (Excel)"
+                    >
+                      <div className="report-btn-icon-wrap emerald">
+                        <i className="fa fa-headset"></i>
+                      </div>
+                      <div className="report-btn-info">
+                        <strong>Citizen Grievance Report</strong>
+                        <span>Export helpdesk tickets, inquiries & resolution turnaround (.xlsx)</span>
+                      </div>
+                    </button>
+                    <button 
+                      type="button" 
+                      className="report-download-btn" 
+                      onClick={handleExportEngagementReport}
+                      title="Download scheme engagement metrics, bookmarks, demand tiers & sector analytics (Excel)"
+                    >
+                      <div className="report-btn-icon-wrap indigo">
+                        <i className="fa fa-chart-pie"></i>
+                      </div>
+                      <div className="report-btn-info">
+                        <strong>Scheme Engagement Report</strong>
+                        <span>Export bookmark counts, citizen demand tiers & sector impact (.xlsx)</span>
                       </div>
                     </button>
                   </div>

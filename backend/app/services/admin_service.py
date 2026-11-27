@@ -1590,6 +1590,271 @@ class AdminService:
 
         return output.getvalue()
 
+    # ========== ADDITIONAL ADMIN ANALYTICS REPORTS ==========
+
+    @staticmethod
+    def _build_applications_report_rows():
+        """Build headers and rows for Citizen Scheme Applications Analytics report."""
+        headers = [
+            'Application ID',
+            'Citizen ID',
+            'Citizen Name',
+            'Citizen Email',
+            'Citizen Phone',
+            'Citizen State',
+            'Scheme ID',
+            'Scheme Official Name',
+            'Welfare Category',
+            'Government Level',
+            'Applicant Intent',
+            'Current Filing Status',
+            'Govt Portal Application No',
+            'Application Date',
+            'Citizen Notes / Remarks',
+            'Filing Initiated Date',
+            'Last Updated Date'
+        ]
+
+        apps = UserApplication.query.filter(UserApplication.deleted_at.is_(None)).order_by(UserApplication.id.desc()).all()
+        user_map = {u.id: u for u in User.query.all()}
+        prof_map = {p.user_id: p for p in UserProfile.query.filter(UserProfile.deleted_at.is_(None)).all()}
+        scheme_map = {s.id: s for s in Scheme.query.all()}
+        cat_map = {c.id: c.name for c in SchemeCategory.query.all()}
+
+        rows = []
+        for app in apps:
+            usr = user_map.get(app.user_id)
+            prof = prof_map.get(app.user_id)
+            sch = scheme_map.get(app.scheme_id)
+
+            citizen_name = f"{usr.first_name or ''} {usr.last_name or ''}".strip() if usr else 'Unknown Citizen'
+            citizen_email = usr.email if usr else 'Not Available'
+            citizen_phone = AdminService._format_report_phone(usr.phone if usr else None)
+            citizen_state = prof.state if prof and prof.state else 'Not Provided'
+
+            scheme_name = sch.name if sch else f"Scheme #{app.scheme_id}"
+            cat_name = cat_map.get(sch.category_id, 'General') if sch else 'General'
+            govt_lvl = sch.govt_level if sch else 'Central'
+
+            rows.append([
+                app.id,
+                app.user_id,
+                AdminService._clean_report_text(citizen_name),
+                AdminService._clean_report_text(citizen_email),
+                citizen_phone,
+                AdminService._clean_report_text(citizen_state),
+                app.scheme_id,
+                AdminService._clean_report_text(scheme_name),
+                cat_name,
+                AdminService._clean_report_text(govt_lvl),
+                AdminService._clean_report_text(app.user_intent or 'YES'),
+                AdminService._clean_report_text(app.status or 'PLANNING'),
+                AdminService._clean_report_text(app.application_number or 'Not Submitted Yet'),
+                AdminService._format_report_date(app.applied_date) if app.applied_date else 'Pending Submission',
+                AdminService._clean_report_text(app.notes, max_len=300) if app.notes else 'None',
+                AdminService._format_report_date(app.created_at),
+                AdminService._format_report_date(app.updated_at)
+            ])
+
+        return headers, rows
+
+    @staticmethod
+    def generate_applications_report_file(file_format: str = 'xlsx') -> Tuple[bytes, str, str]:
+        """Generate comprehensive Citizen Application Filings report (.xlsx or .csv)."""
+        headers, rows = AdminService._build_applications_report_rows()
+        if file_format.lower() == 'csv':
+            output = io.StringIO()
+            output.write('\ufeff')
+            writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(headers)
+            for row in rows:
+                writer.writerow(row)
+            date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            return output.getvalue().encode('utf-8-sig'), 'text/csv; charset=utf-8', f"SchemeSathi_Applications_Analytics_Report_{date_str}.csv"
+
+        return AdminService._export_to_excel_workbook("Application_Filings", headers, rows, "SchemeSathi_Applications_Analytics_Report")
+
+    @staticmethod
+    def _build_queries_report_rows():
+        """Build headers and rows for Citizen Support & Grievance inquiries report."""
+        headers = [
+            'Query ID',
+            'Ticket ID',
+            'Citizen Name',
+            'Citizen Email',
+            'Support Category',
+            'Associated Scheme / Ref',
+            'Subject',
+            'Query Description',
+            'Status',
+            'Submission Date',
+            'Replied By Admin',
+            'Admin Official Reply',
+            'Replied Date',
+            'Resolution Turnaround Time'
+        ]
+
+        queries = CitizenQuery.query.order_by(CitizenQuery.id.desc()).all()
+        admin_map = {u.id: u for u in User.query.all()}
+
+        rows = []
+        for q in queries:
+            admin_u = admin_map.get(q.replied_by) if q.replied_by else None
+            admin_name = f"{admin_u.first_name} {admin_u.last_name}".strip() if admin_u else (admin_u.email if admin_u else 'Not Assigned')
+
+            turnaround = 'Pending Resolution'
+            if q.replied_at and q.created_at:
+                delta = q.replied_at - q.created_at
+                hours = delta.total_seconds() / 3600
+                if hours < 1:
+                    turnaround = f"{int(delta.total_seconds() / 60)} minutes"
+                elif hours < 24:
+                    turnaround = f"{hours:.1f} hours"
+                else:
+                    turnaround = f"{delta.days} days, {int((hours % 24))} hrs"
+
+            rows.append([
+                q.id,
+                AdminService._clean_report_text(q.ticket_id or f"TKT-{q.id}"),
+                AdminService._clean_report_text(q.citizen_name),
+                AdminService._clean_report_text(q.citizen_email),
+                AdminService._clean_report_text(q.category or 'General Support'),
+                AdminService._clean_report_text(q.application_id or 'General Platform'),
+                AdminService._clean_report_text(q.subject, max_len=150),
+                AdminService._clean_report_text(q.description, max_len=300),
+                AdminService._clean_report_text(q.status or 'PENDING'),
+                AdminService._format_report_date(q.created_at),
+                AdminService._clean_report_text(admin_name),
+                AdminService._clean_report_text(q.admin_reply, max_len=300) if q.admin_reply else 'Awaiting Admin Response',
+                AdminService._format_report_date(q.replied_at) if q.replied_at else 'Pending',
+                turnaround
+            ])
+
+        return headers, rows
+
+    @staticmethod
+    def generate_queries_report_file(file_format: str = 'xlsx') -> Tuple[bytes, str, str]:
+        """Generate comprehensive Citizen Support & Grievance report (.xlsx or .csv)."""
+        headers, rows = AdminService._build_queries_report_rows()
+        if file_format.lower() == 'csv':
+            output = io.StringIO()
+            output.write('\ufeff')
+            writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(headers)
+            for row in rows:
+                writer.writerow(row)
+            date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            return output.getvalue().encode('utf-8-sig'), 'text/csv; charset=utf-8', f"SchemeSathi_Citizen_Grievances_Report_{date_str}.csv"
+
+        return AdminService._export_to_excel_workbook("Citizen_Support", headers, rows, "SchemeSathi_Citizen_Grievances_Report")
+
+    @staticmethod
+    def _build_engagement_report_rows():
+        """Build headers and rows for Scheme Performance & Engagement Analytics report."""
+        headers = [
+            'Scheme ID',
+            'Scheme Official Name',
+            'Welfare Sector / Category',
+            'Government Level',
+            'Applicable State / UT',
+            'Ministry / Department',
+            'Publication Status',
+            'Application Mode',
+            'Total Bookmarks (Saved)',
+            'Total Applications Tracked',
+            'Applied Count',
+            'Planning Count',
+            'Citizen Demand Tier',
+            'Last Verified Date',
+            'Official Portal URL'
+        ]
+
+        schemes = Scheme.query.filter(Scheme.deleted_at.is_(None)).order_by(Scheme.id.asc()).all()
+        cat_map = {c.id: c.name for c in SchemeCategory.query.all()}
+
+        # Pre-aggregate bookmark counts
+        saved_counts = dict(
+            db.session.query(SavedScheme.scheme_id, func.count(SavedScheme.id))
+            .filter(SavedScheme.deleted_at.is_(None))
+            .group_by(SavedScheme.scheme_id)
+            .all()
+        )
+
+        # Pre-aggregate total applications
+        app_totals = dict(
+            db.session.query(UserApplication.scheme_id, func.count(UserApplication.id))
+            .filter(UserApplication.deleted_at.is_(None))
+            .group_by(UserApplication.scheme_id)
+            .all()
+        )
+
+        # Pre-aggregate status counts
+        applied_counts = dict(
+            db.session.query(UserApplication.scheme_id, func.count(UserApplication.id))
+            .filter(UserApplication.deleted_at.is_(None), func.upper(UserApplication.status) == 'APPLIED')
+            .group_by(UserApplication.scheme_id)
+            .all()
+        )
+
+        planning_counts = dict(
+            db.session.query(UserApplication.scheme_id, func.count(UserApplication.id))
+            .filter(UserApplication.deleted_at.is_(None), func.upper(UserApplication.status) == 'PLANNING')
+            .group_by(UserApplication.scheme_id)
+            .all()
+        )
+
+        rows = []
+        for s in schemes:
+            cat_name = cat_map.get(s.category_id, 'General')
+            saved_cnt = saved_counts.get(s.id, 0)
+            app_total = app_totals.get(s.id, 0)
+            applied_cnt = applied_counts.get(s.id, 0)
+            planning_cnt = planning_counts.get(s.id, 0)
+
+            score = saved_cnt + (app_total * 2)
+            if score >= 5:
+                demand_tier = 'High Demand ⭐⭐⭐'
+            elif score >= 2:
+                demand_tier = 'Moderate Interest ⭐⭐'
+            else:
+                demand_tier = 'Standard / Emerging ⭐'
+
+            rows.append([
+                s.id,
+                AdminService._clean_report_text(s.name),
+                cat_name,
+                AdminService._clean_report_text(s.govt_level),
+                AdminService._clean_report_text(s.state or 'All India'),
+                AdminService._clean_report_text(s.ministry or 'Government of India'),
+                AdminService._clean_report_text(s.status or 'ACTIVE'),
+                AdminService._clean_report_text(s.application_mode or 'Online'),
+                saved_cnt,
+                app_total,
+                applied_cnt,
+                planning_cnt,
+                demand_tier,
+                AdminService._format_report_date(s.last_verified_at) if getattr(s, 'last_verified_at', None) else 'Recently Verified',
+                AdminService._clean_report_text(s.official_url)
+            ])
+
+        return headers, rows
+
+    @staticmethod
+    def generate_engagement_report_file(file_format: str = 'xlsx') -> Tuple[bytes, str, str]:
+        """Generate comprehensive Scheme Performance & Engagement Analytics report (.xlsx or .csv)."""
+        headers, rows = AdminService._build_engagement_report_rows()
+        if file_format.lower() == 'csv':
+            output = io.StringIO()
+            output.write('\ufeff')
+            writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(headers)
+            for row in rows:
+                writer.writerow(row)
+            date_str = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            return output.getvalue().encode('utf-8-sig'), 'text/csv; charset=utf-8', f"SchemeSathi_Scheme_Engagement_Analytics_Report_{date_str}.csv"
+
+        return AdminService._export_to_excel_workbook("Scheme_Engagement", headers, rows, "SchemeSathi_Scheme_Engagement_Analytics_Report")
+
     # ========== BATCH EXCEL / CSV IMPORT ==========
 
     @staticmethod

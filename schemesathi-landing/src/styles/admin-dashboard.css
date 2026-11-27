@@ -763,6 +763,21 @@
   color: #0284c7;
 }
 
+.report-btn-icon-wrap.amber {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.report-btn-icon-wrap.emerald {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.report-btn-icon-wrap.indigo {
+  background: #e0e7ff;
+  color: #4f46e5;
+}
+
 .report-btn-info {
   display: flex;
   flex-direction: column;
